@@ -1,0 +1,129 @@
+name: "${PROJECT_NAME}_${ENVIRONMENT}"
+
+networks:
+  network_server:
+    name: "net_${ENVIRONMENT}"
+    external: true
+
+volumes:
+  src:
+  environments:
+
+
+services:
+  # APP LARAVEL
+  php:
+    build:
+      context: .
+      dockerfile: ./docker/php/Dockerfile
+      args:
+        UID: "${UID:-1000}"
+        GID: "${GID:-1000}"
+    container_name: "${PROJECT_NAME}_${ENVIRONMENT}"
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_CPUS}"
+          memory: "${LIMIT_MEMORY}"
+    restart: "${RESTART}"
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ./src:/var/www/html
+      - ./docker/php/config/php-fpm.conf:/usr/local/etc/php-fpm.d/www.conf
+      - ./docker/php/config/php.ini:/usr/local/etc/php/php.ini
+      - ./environments/.env:/var/www/html/.env
+    networks:
+      - network_server
+
+  # NODE.JS
+  node:
+    build:
+      context: .
+      dockerfile: ./docker/node/Dockerfile
+      args:
+        UID: "${UID:-1000}"
+        GID: "${GID:-1000}"
+    container_name: "node_${PROJECT_NAME}_${ENVIRONMENT}"
+    working_dir: /var/www/html
+    depends_on:
+      - php
+    volumes:
+      - ./src:/var/www/html
+      - /etc/localtime:/etc/localtime:ro
+    networks:
+      - network_server
+
+  # WEB SERVER FOR APP LARAVEL NGINX
+  server:
+    build:
+      context: .
+      dockerfile: ./docker/nginx/Dockerfile
+      args:
+        UID: "${UID:-1000}"
+        GID: "${GID:-1000}"
+    container_name: "server_${PROJECT_NAME}_${ENVIRONMENT}"
+    depends_on:
+      - php
+    deploy:
+      resources:
+        limits:
+          cpus: "${SERVER_LIMIT_CPUS}"
+          memory: "${SERVER_LIMIT_MEMORY}"
+    restart: "${RESTART}"
+    ports:
+      - "${HOST_PORT}:80"
+    volumes:
+      - ./src:/var/www/html
+      - ./environments/.env:/var/www/html/.env
+      - ./docker/nginx/config/nginx.conf:/etc/nginx/nginx.conf
+      - ./docker/nginx/config/default.conf:/etc/nginx/conf.d/default.conf
+      - /etc/localtime:/etc/localtime:ro
+    networks:
+      - network_server
+
+  # DATABASE PGSQL
+  postgresql:
+    image: postgres:17-alpine3.22
+    container_name: "postgresql_${PROJECT_NAME}_${ENVIRONMENT}"
+    restart: "${RESTART}"
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_CPUS}"
+          memory: "${LIMIT_MEMORY}"
+    tty: true
+    ports:
+      - "${POSTGRES_PORT}:5432"
+    env_file:
+      - ./environments/.env.postgres
+    volumes:
+      - ./pgsql_data:/var/lib/postgresql/data:z
+      - /etc/localtime:/etc/localtime:ro
+    networks:
+      - network_server
+
+  # PGADMIN FOR PGSQL DATABASE
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: "pgadmin_${PROJECT_NAME}_${ENVIRONMENT}"
+    restart: "${RESTART}"
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_CPUS}"
+          memory: "${LIMIT_MEMORY}"
+    ports:
+      - "${PGADMIN_PORT}:80"
+    depends_on:
+      - postgresql
+    links:
+      - postgresql
+    env_file:
+      - ./environments/.env.postgres
+    volumes:
+      - ./pgadmin_data:/var/lib/pgadmin
+      - /etc/localtime:/etc/localtime:ro
+      - /usr/pgsql-17/bin:/usr/local/pgsql-17
+    user: ${UID:-1000}
+    networks:
+      - network_server

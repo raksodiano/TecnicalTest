@@ -1,0 +1,28 @@
+name: "${PROJECT_NAME}_${ENVIRONMENT}"
+
+networks:
+  network_server:
+    name: "net_${ENVIRONMENT}"
+    external: true
+
+volumes:
+  src:
+  environments:
+
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: ./docker/Dockerfile
+      args:
+        UID: "${UID:-1000}"
+        GID: "${GID:-1000}"
+    container_name: "app_${PROJECT_NAME}_${ENVIRONMENT}"
+    working_dir: /app
+    ports:
+      - "${HOST_PORT}:3000"
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+    networks:
+      - network_server

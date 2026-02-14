@@ -1,0 +1,5 @@
+export default {
+  API_URL: process.env.VUE_APP_API_URL,
+  OAUTH_CLIENT_ID: process.env.VUE_APP_OAUTH_CLIENT_ID,
+  OAUTH_CLIENT_SECRET: process.env.VUE_APP_OAUTH_CLIENT_SECRET
+};
